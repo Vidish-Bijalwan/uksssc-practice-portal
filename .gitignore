@@ -1,0 +1,25 @@
+# secrets / env
+.env
+.env.*
+*.env
+.vercel/
+
+# dependencies
+node_modules/
+
+# backups / snapshots
+*.bak
+*.bak-*
+*.pre-kb.bak
+index-live.html
+
+# screenshots / QA artifacts (root-level captures; site assets live in images/ and icons/)
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+mobile-qa-*/
+
+# OS / editor
+.DS_Store
+__pycache__/
