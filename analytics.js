@@ -213,7 +213,10 @@ function adminHTML(){
  var tabs=[['overview',L('Overview','सारांश')],['users',L('Users','उपयोगकर्ता')],['traffic',L('Traffic','ट्रैफ़िक')],['content',L('Content','सामग्री')],['complaints',L('Complaints','शिकायतें')]];
  var body='';
  if(adm.error)body='<div class="adm-err">'+esc(adm.error)+'<div style="margin-top:8px;font-weight:500">'+
-   L('Login with the owner (Vercel account) email to open the Admin CRM.','एडमिन CRM खोलने हेतु मालिक (Vercel खाता) ईमेल से लॉगिन करें।')+'</div></div>';
+   (/Admin access only|Login/i.test(adm.error)
+     ?L('Login with the owner email to open the Admin CRM.','एडमिन CRM खोलने हेतु मालिक ईमेल से लॉगिन करें।')
+     :L('Something failed on the server. Your admin access is fine — please retry.','सर्वर पर कुछ विफल हुआ। आपकी एडमिन पहुँच ठीक है — पुनः प्रयास करें।'))+
+   '</div><button class="adm-btn" id="adm-retry" style="margin-top:12px">'+L('Retry','पुनः प्रयास')+'</button></div>';
  else if(!adm.overview)body='<div class="adm-sec">'+L('Loading admin data…','एडमिन डेटा लोड हो रहा है…')+'</div>';
  else if(adm.tab==='overview'){var o=adm.overview;
   body='<div class="adm-grid">'+stat(o.users.total,L('Registered users','पंजीकृत उपयोगकर्ता'))+
@@ -234,6 +237,8 @@ function adminHTML(){
  '<div class="adm-tabs">'+tabs.map(function(t){return '<button class="adm-tab'+(adm.tab===t[0]?' on':'')+'" data-adm-tab="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>'+body+'</div>';
 }
 function bindAdmin(main){
+ var retry=main.querySelector('#adm-retry');
+ if(retry)retry.onclick=function(){adm.error='';adm.overview=null;adm.users=null;adm.complaints=null;renderAdmin();loadOverview();loadAdminTab()};
  main.querySelectorAll('[data-adm-tab]').forEach(function(b){b.onclick=function(){adm.tab=b.dataset.admTab;loadAdminTab();renderAdmin()}});
  var days=main.querySelector('#adm-days');
  if(days)days.onchange=function(){adm.days=+days.value;adm.overview=null;renderAdmin();loadOverview()};

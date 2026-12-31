@@ -64,7 +64,7 @@ async function trafficSummary(days){days=[7,30,90].includes(+days)?+days:30;
   count(*) FILTER(WHERE event='pageview' AND day=(now() AT TIME ZONE 'Asia/Kolkata')::date)::int today_pv,
   count(DISTINCT visitor_hash) FILTER(WHERE event='pageview' AND visitor_hash<>'' AND day=(now() AT TIME ZONE 'Asia/Kolkata')::date)::int today_visitors
   FROM uksssc_analytics WHERE day>=${since}`);
- const daily=await q(`SELECT d::date::text day,count(a.id) FILTER(WHERE a.event='pageview')::int pv,count(DISTINCT a.visitor_hash) FILTER(WHERE a.event='pageview' AND a.visitor_hash<>'')::int visitors
+ const daily=await q(`SELECT d::date::text AS "day",count(a.id) FILTER(WHERE a.event='pageview')::int pv,count(DISTINCT a.visitor_hash) FILTER(WHERE a.event='pageview' AND a.visitor_hash<>'')::int visitors
   FROM generate_series(${since},(now() AT TIME ZONE 'Asia/Kolkata')::date,'1 day') d LEFT JOIN uksssc_analytics a ON a.day=d::date GROUP BY d ORDER BY d`);
  const top=await q(`SELECT path,count(*)::int pv,count(DISTINCT visitor_hash)::int visitors FROM uksssc_analytics WHERE event='pageview' AND day>=${since} GROUP BY path ORDER BY pv DESC LIMIT 15`);
  const refs=await q(`SELECT referrer_host host,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND day>=${since} AND referrer_host<>'' GROUP BY referrer_host ORDER BY pv DESC LIMIT 10`);
@@ -197,15 +197,19 @@ module.exports=async(req,res)=>{
   if(action.startsWith('admin-')){
    await ensureSchema();
    if(!isAdmin(u))return res.status(403).json({error:'Admin access only'});
+   if(u.role!=='admin')await q("UPDATE uksssc_users SET role='admin' WHERE id=$1",[u.id]).catch(()=>{});
    const audit=(a,d='')=>q('INSERT INTO uksssc_admin_audit(admin_id,action,detail) VALUES($1,$2,$3)',[u.id,a,String(d).slice(0,200)]).catch(()=>{});
    if(action==='admin-overview'){
-    const users=await q(`SELECT count(*)::int total,count(*) FILTER(WHERE created_at>now()-interval '7 days')::int new7,
+    /* fail-soft per section: one bad query must never blank the whole CRM */
+    const warnings=[];const soft=async(name,fallback,fn)=>{try{return await fn()}catch(e){console.error('admin-overview',name,e);warnings.push(name);return fallback}};
+    const users=await soft('users',{total:0,new7:0,active_today:0,admins:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE created_at>now()-interval '7 days')::int new7,
      count(*) FILTER(WHERE last_login_at>(now() AT TIME ZONE 'Asia/Kolkata')::date)::int active_today,
-     count(*) FILTER(WHERE role='admin')::int admins FROM uksssc_users`);
-    const att=await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='submitted')::int submitted,count(*) FILTER(WHERE status='active')::int active FROM uksssc_attempts`).catch(()=>({rows:[{total:0,submitted:0,active:0}]}));
-    const ca=await q(`SELECT count(*)::int total,max(pub_date)::text latest FROM uksssc_ca`).catch(()=>({rows:[{total:0,latest:null}]}));
-    const comp=await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='open')::int open FROM uksssc_complaints`);
-    return res.json({ok:true,admin:{name:u.name,email:u.email},users:users.rows[0],attempts:att.rows[0],ca:ca.rows[0],complaints:comp.rows[0],traffic:await trafficSummary(req.query.days)})}
+     count(*) FILTER(WHERE role='admin')::int admins FROM uksssc_users`)).rows[0]);
+    const att=await soft('attempts',{total:0,submitted:0,active:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='submitted')::int submitted,count(*) FILTER(WHERE status='active')::int active FROM uksssc_attempts`)).rows[0]);
+    const ca=await soft('ca',{total:0,latest:null},async()=>(await q(`SELECT count(*)::int total,max(pub_date)::text latest FROM uksssc_ca`)).rows[0]);
+    const comp=await soft('complaints',{total:0,open:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='open')::int open FROM uksssc_complaints`)).rows[0]);
+    const traffic=await soft('traffic',{days:30,totals:{pv:0,visitors:0,today_pv:0,today_visitors:0},daily:[],topPages:[],referrers:[],devices:[],langs:[],events:[]},()=>trafficSummary(req.query.days));
+    return res.json({ok:true,admin:{name:u.name,email:u.email},users,attempts:att,ca,complaints:comp,traffic,warnings})}
    if(action==='admin-traffic')return res.json({ok:true,traffic:await trafficSummary(req.query.days)});
    if(action==='admin-users'){
     const search='%'+String(req.query.search||'').trim().toLowerCase().slice(0,80)+'%';
