@@ -29,7 +29,16 @@ function track(path,event){
  try{
   if(navigator.doNotTrack==='1'||window.doNotTrack==='1')return;
   if(isAdminBrowser())setAnalyticsOptOut(true);
-  if(analyticsOptedOut())return;
+  if(analyticsOptedOut()){
+   /* one ping per session so server registers hashed visitor/IP exclusion
+      and purges any earlier rows from this browser; never counted */
+   try{if(!sessionStorage.getItem('uksssc_excl_ping')){
+    sessionStorage.setItem('uksssc_excl_ping','1');
+    var ph={'Content-Type':'application/json'};
+    if(LS.uksssc_token)ph.Authorization='Bearer '+LS.uksssc_token;
+    fetch('/api/track',{method:'POST',headers:ph,keepalive:true,body:JSON.stringify({path:'/app/admin',event:'pageview',visitor:vid(),eventId:eid(),optOut:true,device:device(),lang:lang()})}).catch(function(){});
+   }}catch(e){}
+   return}
   path=path||location.pathname||'/';event=event||'pageview';
   var now=Date.now();
   if(event==='pageview'&&path===lastPath&&now-lastAt<1500)return;
