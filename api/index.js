@@ -53,24 +53,37 @@ async function ensureSchema(){if(__schemaReady)return;
  await q('CREATE INDEX IF NOT EXISTS uksssc_analytics_path_idx ON uksssc_analytics(path)');
  await q(`CREATE TABLE IF NOT EXISTS uksssc_complaints(id BIGSERIAL PRIMARY KEY,ts TIMESTAMPTZ NOT NULL DEFAULT now(),user_id BIGINT,category TEXT NOT NULL DEFAULT 'other',message TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',email TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'open',visitor_hash TEXT NOT NULL DEFAULT '')`);
  await q(`CREATE TABLE IF NOT EXISTS uksssc_admin_audit(id BIGSERIAL PRIMARY KEY,ts TIMESTAMPTZ NOT NULL DEFAULT now(),admin_id BIGINT,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '')`);
+ await q(`CREATE TABLE IF NOT EXISTS uksssc_analytics_excluded(kind TEXT NOT NULL,hash TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',created_at TIMESTAMPTZ NOT NULL DEFAULT now(),last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(kind,hash))`);
  await q("ALTER TABLE uksssc_users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user'").catch(()=>{});
  await q('ALTER TABLE uksssc_users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ').catch(()=>{});
  await q('ALTER TABLE uksssc_users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ').catch(()=>{});
  __schemaReady=true}
 const istDay=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+/* Owner/testing exclusion: raw IP is never stored. Only an HMAC of the IP and
+   the already-hashed anonymous visitor id are kept in the exclusion table. */
+const hmac=s=>crypto.createHmac('sha256',process.env.ANALYTICS_HASH_SECRET||process.env.DATABASE_URL||'uksssc').update(s).digest('hex');
+const clientIpHash=req=>{const raw=String(req.headers['x-forwarded-for']||req.headers['x-real-ip']||'').split(',')[0].trim();
+ return raw?hmac('uksssc-ip:'+raw):''};
+const hasOptOutCookie=req=>/(?:^|;\s*)uksssc_analytics_optout=1(?:;|$)/.test(String(req.headers.cookie||''));
+async function registerExclusion(kind,hash,reason){if(!hash)return;
+ await q(`INSERT INTO uksssc_analytics_excluded(kind,hash,reason) VALUES($1,$2,$3)
+  ON CONFLICT(kind,hash) DO UPDATE SET last_seen_at=now(),reason=EXCLUDED.reason`,[kind,hash,reason])}
+async function isExcluded(vid,ipHash){
+ const r=await q(`SELECT 1 FROM uksssc_analytics_excluded WHERE (kind='visitor' AND hash=$1) OR (kind='ip' AND hash=$2) LIMIT 1`,[vid||'',ipHash||'']);
+ return !!r.rows[0]}
 async function trafficSummary(days){days=[7,30,90].includes(+days)?+days:30;
  const since=`(now() AT TIME ZONE 'Asia/Kolkata')::date - ${days-1}`;
  const tot=await q(`SELECT count(*) FILTER(WHERE event='pageview')::int pv,count(DISTINCT visitor_hash) FILTER(WHERE event='pageview' AND visitor_hash<>'')::int visitors,
   count(*) FILTER(WHERE event='pageview' AND day=(now() AT TIME ZONE 'Asia/Kolkata')::date)::int today_pv,
   count(DISTINCT visitor_hash) FILTER(WHERE event='pageview' AND visitor_hash<>'' AND day=(now() AT TIME ZONE 'Asia/Kolkata')::date)::int today_visitors
-  FROM uksssc_analytics WHERE day>=${since}`);
+  FROM uksssc_analytics WHERE day>=${since} AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor')`);
  const daily=await q(`SELECT d::date::text AS "day",count(a.id) FILTER(WHERE a.event='pageview')::int pv,count(DISTINCT a.visitor_hash) FILTER(WHERE a.event='pageview' AND a.visitor_hash<>'')::int visitors
-  FROM generate_series(${since},(now() AT TIME ZONE 'Asia/Kolkata')::date,'1 day') d LEFT JOIN uksssc_analytics a ON a.day=d::date GROUP BY d ORDER BY d`);
- const top=await q(`SELECT path,count(*)::int pv,count(DISTINCT visitor_hash)::int visitors FROM uksssc_analytics WHERE event='pageview' AND day>=${since} GROUP BY path ORDER BY pv DESC LIMIT 15`);
- const refs=await q(`SELECT referrer_host host,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND day>=${since} AND referrer_host<>'' GROUP BY referrer_host ORDER BY pv DESC LIMIT 10`);
- const devs=await q(`SELECT device,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND day>=${since} GROUP BY device ORDER BY pv DESC`);
- const langs=await q(`SELECT lang,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND day>=${since} GROUP BY lang ORDER BY pv DESC`);
- const evs=await q(`SELECT event,count(*)::int n FROM uksssc_analytics WHERE day>=${since} GROUP BY event ORDER BY n DESC`);
+  FROM generate_series(${since},(now() AT TIME ZONE 'Asia/Kolkata')::date,'1 day') d LEFT JOIN uksssc_analytics a ON a.day=d::date AND a.path<>'/app/admin' AND a.visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') GROUP BY d ORDER BY d`);
+ const top=await q(`SELECT path,count(*)::int pv,count(DISTINCT visitor_hash)::int visitors FROM uksssc_analytics WHERE event='pageview' AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') AND day>=${since} GROUP BY path ORDER BY pv DESC LIMIT 15`);
+ const refs=await q(`SELECT referrer_host host,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') AND day>=${since} AND referrer_host<>'' GROUP BY referrer_host ORDER BY pv DESC LIMIT 10`);
+ const devs=await q(`SELECT device,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') AND day>=${since} GROUP BY device ORDER BY pv DESC`);
+ const langs=await q(`SELECT lang,count(*)::int pv FROM uksssc_analytics WHERE event='pageview' AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') AND day>=${since} GROUP BY lang ORDER BY pv DESC`);
+ const evs=await q(`SELECT event,count(*)::int n FROM uksssc_analytics WHERE day>=${since} AND path<>'/app/admin' AND visitor_hash NOT IN (SELECT hash FROM uksssc_analytics_excluded WHERE kind='visitor') GROUP BY event ORDER BY n DESC`);
  return{days,totals:tot.rows[0],daily:daily.rows,topPages:top.rows,referrers:refs.rows,devices:devs.rows,langs:langs.rows,events:evs.rows}}
 const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const toCSV=(rows,cols)=>'\ufeff'+[cols.join(','),...rows.map(r=>cols.map(c=>csvCell(r[c])).join(','))].join('\n');
@@ -104,6 +117,16 @@ module.exports=async(req,res)=>{
    const lang=['en','hi'].includes(body.lang)?body.lang:'en';
    const vid=/^[A-Za-z0-9-]{16,64}$/.test(String(body.visitor||''))?sha('uksssc:'+body.visitor):'';
    const eid=/^[A-Za-z0-9-]{16,64}$/.test(String(body.eventId||''))?String(body.eventId):null;
+   const ipHash=clientIpHash(req);
+   const tu=await user(req).catch(()=>null);
+   if(isAdmin(tu)||body.optOut===true||hasOptOutCookie(req)){
+    const reason=isAdmin(tu)?'admin':'optout';
+    await registerExclusion('visitor',vid,reason);
+    await registerExclusion('ip',ipHash,reason);
+    if(vid)await q('DELETE FROM uksssc_analytics WHERE visitor_hash=$1',[vid]);
+    return res.json({ok:true,skipped:reason,excluded:true})}
+   if(path==='/app/admin')return res.json({ok:true,skipped:'admin-page',excluded:true});
+   if(await isExcluded(vid,ipHash))return res.json({ok:true,skipped:'excluded',excluded:true});
    await q('INSERT INTO uksssc_analytics(event_id,day,path,event,referrer_host,device,lang,visitor_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(event_id) DO NOTHING',
     [eid,istDay(),path,event,ref,device,lang,vid]);
    return res.json({ok:true})}
@@ -114,6 +137,9 @@ module.exports=async(req,res)=>{
    if(msg.length<5)return res.status(400).json({error:'Please describe the issue (5+ characters)'});
    const cat=['test','ui','content','current-affairs','login','other'].includes(body.category)?body.category:'other';
    const vid=/^[A-Za-z0-9-]{16,64}$/.test(String(body.visitor||''))?sha('uksssc:'+body.visitor):'';
+   const cu0=await user(req).catch(()=>null);
+   if(isAdmin(cu0)||body.optOut===true||hasOptOutCookie(req)||await isExcluded(vid,clientIpHash(req)))
+    return res.json({ok:true,skipped:'excluded',excluded:true});
    if(vid){const c=await q("SELECT count(*)::int n FROM uksssc_complaints WHERE visitor_hash=$1 AND ts>now()-interval '1 hour'",[vid]);
     if(c.rows[0].n>=5)return res.status(429).json({error:'Too many reports in an hour. Please try later.'})}
    const cu=await user(req).catch(()=>null);
@@ -204,12 +230,13 @@ module.exports=async(req,res)=>{
     const warnings=[];const soft=async(name,fallback,fn)=>{try{return await fn()}catch(e){console.error('admin-overview',name,e);warnings.push(name);return fallback}};
     const users=await soft('users',{total:0,new7:0,active_today:0,admins:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE created_at>now()-interval '7 days')::int new7,
      count(*) FILTER(WHERE last_login_at>(now() AT TIME ZONE 'Asia/Kolkata')::date)::int active_today,
-     count(*) FILTER(WHERE role='admin')::int admins FROM uksssc_users`)).rows[0]);
-    const att=await soft('attempts',{total:0,submitted:0,active:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='submitted')::int submitted,count(*) FILTER(WHERE status='active')::int active FROM uksssc_attempts`)).rows[0]);
+     count(*) FILTER(WHERE role='admin')::int admins FROM uksssc_users WHERE email NOT ILIKE '%@example.com' AND email NOT ILIKE '%@example.org' AND email NOT ILIKE '%@test.local'`)).rows[0]);
+    const att=await soft('attempts',{total:0,submitted:0,active:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='submitted')::int submitted,count(*) FILTER(WHERE status='active')::int active FROM uksssc_attempts a JOIN uksssc_users u ON u.id=a.user_id WHERE u.email NOT ILIKE '%@example.com' AND u.email NOT ILIKE '%@example.org' AND u.email NOT ILIKE '%@test.local'`)).rows[0]);
     const ca=await soft('ca',{total:0,latest:null},async()=>(await q(`SELECT count(*)::int total,max(pub_date)::text latest FROM uksssc_ca`)).rows[0]);
-    const comp=await soft('complaints',{total:0,open:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='open')::int open FROM uksssc_complaints`)).rows[0]);
+    const comp=await soft('complaints',{total:0,open:0},async()=>(await q(`SELECT count(*)::int total,count(*) FILTER(WHERE status='open')::int open FROM uksssc_complaints WHERE message NOT ILIKE '[verification]%' AND message NOT ILIKE '[test]%'`)).rows[0]);
+    const excluded=await soft('excluded',{visitors:0,ips:0},async()=>(await q(`SELECT count(*) FILTER(WHERE kind='visitor')::int visitors,count(*) FILTER(WHERE kind='ip')::int ips FROM uksssc_analytics_excluded`)).rows[0]);
     const traffic=await soft('traffic',{days:30,totals:{pv:0,visitors:0,today_pv:0,today_visitors:0},daily:[],topPages:[],referrers:[],devices:[],langs:[],events:[]},()=>trafficSummary(req.query.days));
-    return res.json({ok:true,admin:{name:u.name,email:u.email},users,attempts:att,ca,complaints:comp,traffic,warnings})}
+    return res.json({ok:true,admin:{name:u.name,email:u.email},users,attempts:att,ca,complaints:comp,traffic,excluded,warnings})}
    if(action==='admin-traffic')return res.json({ok:true,traffic:await trafficSummary(req.query.days)});
    if(action==='admin-users'){
     const search='%'+String(req.query.search||'').trim().toLowerCase().slice(0,80)+'%';
@@ -220,8 +247,8 @@ module.exports=async(req,res)=>{
      COALESCE(jsonb_array_length(CASE WHEN jsonb_typeof(st.state::jsonb->'bookmarks')='array' THEN st.state::jsonb->'bookmarks' ELSE '[]'::jsonb END),0)::int bookmarks,
      (SELECT count(*)::int FROM uksssc_attempts a WHERE a.user_id=u.id AND a.status='submitted') server_submitted
      FROM uksssc_users u LEFT JOIN uksssc_state st ON st.user_id=u.id
-     WHERE lower(u.name) LIKE $1 OR lower(u.email) LIKE $1 ORDER BY u.id DESC LIMIT $2 OFFSET $3`,[search,limit,off]);
-    const total=await q('SELECT count(*)::int n FROM uksssc_users WHERE lower(name) LIKE $1 OR lower(email) LIKE $1',[search]);
+     WHERE (lower(u.name) LIKE $1 OR lower(u.email) LIKE $1) AND u.email NOT ILIKE '%@example.com' AND u.email NOT ILIKE '%@example.org' AND u.email NOT ILIKE '%@test.local' ORDER BY u.id DESC LIMIT $2 OFFSET $3`,[search,limit,off]);
+    const total=await q("SELECT count(*)::int n FROM uksssc_users WHERE (lower(name) LIKE $1 OR lower(email) LIKE $1) AND email NOT ILIKE '%@example.com' AND email NOT ILIKE '%@example.org' AND email NOT ILIKE '%@test.local'",[search]);
     return res.json({ok:true,users:r.rows,total:total.rows[0].n})}
    if(action==='admin-user'){
     const id=+req.query.id;if(!id)return res.status(400).json({error:'id required'});
@@ -238,7 +265,7 @@ module.exports=async(req,res)=>{
     const status=['open','in_progress','resolved'].includes(req.query.status)?req.query.status:null;
     const r=await q(`SELECT c.id,c.ts,c.category,c.message,c.name,c.email,c.status,u.name user_name,u.email user_email
      FROM uksssc_complaints c LEFT JOIN uksssc_users u ON u.id=c.user_id
-     WHERE ($1::text IS NULL OR c.status=$1) ORDER BY c.id DESC LIMIT 200`,[status]);
+     WHERE ($1::text IS NULL OR c.status=$1) AND c.message NOT ILIKE '[verification]%' AND c.message NOT ILIKE '[test]%' ORDER BY c.id DESC LIMIT 200`,[status]);
     return res.json({ok:true,complaints:r.rows})}
    if(action==='admin-complaint-status'&&req.method==='POST'){
     const status=['open','in_progress','resolved'].includes(body.status)?body.status:null;
@@ -251,10 +278,10 @@ module.exports=async(req,res)=>{
     if(type==='users'){const r=await q(`SELECT u.id,u.name,u.email,u.role,u.created_at,u.last_login_at,
       COALESCE(jsonb_array_length(CASE WHEN jsonb_typeof(st.state::jsonb->'attempts')='array' THEN st.state::jsonb->'attempts' ELSE '[]'::jsonb END),0)::int attempts,
       COALESCE(jsonb_array_length(CASE WHEN jsonb_typeof(st.state::jsonb->'covered')='array' THEN st.state::jsonb->'covered' ELSE '[]'::jsonb END),0)::int covered
-      FROM uksssc_users u LEFT JOIN uksssc_state st ON st.user_id=u.id ORDER BY u.id`);
+      FROM uksssc_users u LEFT JOIN uksssc_state st ON st.user_id=u.id WHERE u.email NOT ILIKE '%@example.com' AND u.email NOT ILIKE '%@example.org' AND u.email NOT ILIKE '%@test.local' ORDER BY u.id`);
      csv=toCSV(r.rows,['id','name','email','role','created_at','last_login_at','attempts','covered']);name='uksssc-users.csv'}
     else if(type==='traffic'){const t=await trafficSummary(req.query.days);csv=toCSV(t.daily,['day','pv','visitors']);name='uksssc-traffic.csv'}
-    else{const r=await q('SELECT id,ts,category,status,name,email,message FROM uksssc_complaints ORDER BY id DESC LIMIT 1000');
+    else{const r=await q("SELECT id,ts,category,status,name,email,message FROM uksssc_complaints WHERE message NOT ILIKE '[verification]%' AND message NOT ILIKE '[test]%' ORDER BY id DESC LIMIT 1000");
      csv=toCSV(r.rows,['id','ts','category','status','name','email','message']);name='uksssc-complaints.csv'}
     await audit('export',type);
     res.setHeader('Content-Type','text/csv; charset=utf-8');

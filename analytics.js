@@ -5,6 +5,21 @@
 (function(){
 'use strict';
 var LS=window.localStorage;
+/* Owner/testing exclusion: admin browsers auto opt out (cookie + local flag).
+   Server also excludes authenticated admin + hashed IP/visitor, no raw IP. */
+function cookieOptOut(){return /(?:^|;\s*)uksssc_analytics_optout=1(?:;|$)/.test(document.cookie||'')}
+function isAdminBrowser(){try{return !!LS.uksssc_token&&(LS.getItem('uksssc_admin')==='1'||(typeof S!=='undefined'&&S.user&&S.user.role==='admin'))}catch(e){return false}}
+function analyticsOptedOut(){try{return LS.getItem('uksssc_analytics_optout')==='1'||cookieOptOut()||isAdminBrowser()}catch(e){return cookieOptOut()}}
+function setAnalyticsOptOut(on){
+ try{
+  if(on){LS.setItem('uksssc_analytics_optout','1');
+   document.cookie='uksssc_analytics_optout=1; Max-Age=63072000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+  }else{LS.removeItem('uksssc_analytics_optout');
+   document.cookie='uksssc_analytics_optout=; Max-Age=0; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');}
+ }catch(e){}
+}
+if(isAdminBrowser())setAnalyticsOptOut(true);
+window.__analyticsOptOut={get:analyticsOptedOut,set:setAnalyticsOptOut};
 function vid(){try{var v=LS.getItem('uksssc_vid');if(!v){v=(crypto.randomUUID?crypto.randomUUID():'v'+Date.now()+'-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));LS.setItem('uksssc_vid',v)}return v}catch(e){return ''}}
 function eid(){try{return crypto.randomUUID?crypto.randomUUID():'e'+Date.now()+'-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)}catch(e){return ''}}
 function lang(){try{return (typeof S!=='undefined'&&S.lang==='hi')?'hi':'en'}catch(e){return document.documentElement.lang==='hi'?'hi':'en'}}
@@ -13,13 +28,16 @@ var lastPath='',lastAt=0;
 function track(path,event){
  try{
   if(navigator.doNotTrack==='1'||window.doNotTrack==='1')return;
+  if(isAdminBrowser())setAnalyticsOptOut(true);
+  if(analyticsOptedOut())return;
   path=path||location.pathname||'/';event=event||'pageview';
   var now=Date.now();
   if(event==='pageview'&&path===lastPath&&now-lastAt<1500)return;
   lastPath=path;lastAt=now;
-  var body=JSON.stringify({path:path,event:event,referrer:document.referrer||'',device:device(),lang:lang(),visitor:vid(),eventId:eid()});
-  if(navigator.sendBeacon&&navigator.sendBeacon('/api/track',new Blob([body],{type:'application/json'})))return;
-  fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});
+  var body=JSON.stringify({path:path,event:event,referrer:document.referrer||'',device:device(),lang:lang(),visitor:vid(),eventId:eid(),optOut:analyticsOptedOut()});
+  var headers={'Content-Type':'application/json'};
+  try{if(LS.uksssc_token)headers.Authorization='Bearer '+LS.uksssc_token}catch(e){}
+  fetch('/api/track',{method:'POST',headers:headers,body:body,keepalive:true}).catch(function(){});
  }catch(e){}
 }
 window.__track=track;
@@ -131,7 +149,8 @@ function openComplaint(){
  bg.querySelector('#adm-complaint-form').onsubmit=function(e){
   e.preventDefault();var f=e.target,msg=bg.querySelector('#adm-complaint-msg');
   msg.textContent=L('Sending…','भेजा जा रहा है…');
-  api('complaint','POST',{category:f.category.value,message:f.message.value,name:f.name.value,email:f.email.value,hp:f.hp.value,visitor:vid()})
+  if(analyticsOptedOut()){msg.textContent=L('Excluded browser: test report was not saved or counted.','बहिष्कृत ब्राउज़र: परीक्षण रिपोर्ट सहेजी/गिनी नहीं गई।');setTimeout(close,1600);return}
+  api('complaint','POST',{category:f.category.value,message:f.message.value,name:f.name.value,email:f.email.value,hp:f.hp.value,visitor:vid(),optOut:false})
    .then(function(){track('/app/report-issue','complaint');
     msg.textContent=L('✓ Report received. Thank you!','✓ रिपोर्ट मिल गई। धन्यवाद!');
     setTimeout(close,1400);})
@@ -149,7 +168,16 @@ function trafficHTML(t){
  if(!t)return '';
  var max=Math.max.apply(null,t.daily.map(function(d){return d.pv}).concat([1]));
  var bars=t.daily.map(function(d){return '<div class="adm-bar" style="height:'+Math.max(3,Math.round(d.pv/max*118))+'px" title="'+esc(d.day)+': '+d.pv+' '+L('pageviews','पेजव्यू')+', '+d.visitors+' '+L('visitors','आगंतुक')+'"></div>'}).join('');
- return '<div class="adm-grid">'+
+ var ex=(adm.overview&&adm.overview.excluded)||{visitors:0,ips:0};
+ return '<div class="adm-sec"><h2>'+L('Your traffic is excluded','आपका ट्रैफ़िक बहिष्कृत है')+'</h2>'+
+ '<label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-weight:700;color:var(--g-body,#453723)">'+
+ '<input type="checkbox" id="adm-optout" '+(analyticsOptedOut()?'checked':'')+' style="width:22px;height:22px;flex:none;margin-top:2px">'+
+ '<span>'+L('Exclude this browser from analytics','इस ब्राउज़र को एनालिटिक्स से बहिष्कृत करें')+
+ '<small style="display:block;font-weight:500;margin-top:4px;color:var(--g-sec,#7d6a4f)">'+
+ L('Admin visits are never counted. This sets an opt-out cookie; the server also excludes your hashed visitor/IP identifiers (raw IP is never stored). Excluded identifiers: ',
+   'एडमिन विज़िट कभी नहीं गिनी जातीं। इससे ऑप्ट-आउट कुकी लगती है; सर्वर आपके हैश किए आगंतुक/IP पहचानकर्ता भी बहिष्कृत करता है (कच्चा IP कभी नहीं रखा जाता)। बहिष्कृत पहचानकर्ता: ')+
+ ex.visitors+' '+L('browser(s)','ब्राउज़र')+', '+ex.ips+' IP</small></span></label></div>'+
+ '<div class="adm-grid">'+
   stat(t.totals.today_visitors,L('Visitors today','आज के आगंतुक'))+
   stat(t.totals.today_pv,L('Pageviews today','आज के पेजव्यू'))+
   stat(t.totals.visitors,L('Visitors ('+t.days+'d)','आगंतुक ('+t.days+' दिन)'))+
@@ -240,6 +268,12 @@ function bindAdmin(main){
  var retry=main.querySelector('#adm-retry');
  if(retry)retry.onclick=function(){adm.error='';adm.overview=null;adm.users=null;adm.complaints=null;renderAdmin();loadOverview();loadAdminTab()};
  main.querySelectorAll('[data-adm-tab]').forEach(function(b){b.onclick=function(){adm.tab=b.dataset.admTab;loadAdminTab();renderAdmin()}});
+ var opt=main.querySelector('#adm-optout');
+ if(opt)opt.onchange=function(){setAnalyticsOptOut(opt.checked);
+  /* ping server once so hashed visitor/IP exclusion is registered + prior rows purged */
+  try{var h={'Content-Type':'application/json'};if(LS.uksssc_token)h.Authorization='Bearer '+LS.uksssc_token;
+   fetch('/api/track',{method:'POST',headers:h,keepalive:true,body:JSON.stringify({path:'/app/admin',event:'pageview',visitor:vid(),eventId:eid(),optOut:opt.checked,device:device(),lang:lang()})}).catch(function(){})}catch(e){}
+  renderAdmin();};
  var days=main.querySelector('#adm-days');
  if(days)days.onchange=function(){adm.days=+days.value;adm.overview=null;renderAdmin();loadOverview()};
  var form=main.querySelector('#adm-user-search');
@@ -264,7 +298,7 @@ function loadOverview(){
  if(probing)return;probing=true;
  var tok='';try{tok=LS.uksssc_token||''}catch(e){}
  api('admin-overview?days='+adm.days).then(function(d){probing=false;probedToken=tok;adm.overview=d;adm.error='';
-  try{LS.setItem('uksssc_admin','1')}catch(e){}
+  try{LS.setItem('uksssc_admin','1')}catch(e){}setAnalyticsOptOut(true);
   if(typeof view!=='undefined'&&view==='admin')renderAdmin();injectLinks();})
  .catch(function(e){probing=false;adm.error=e.message;
   if(/Admin access only|Login/i.test(e.message)){probedToken=tok;try{LS.removeItem('uksssc_admin')}catch(_){}}
@@ -278,7 +312,7 @@ function probeAdmin(){
   var tok=LS.uksssc_token||'';
   if(!tok){probedToken='';adm.overview=null;try{LS.removeItem('uksssc_admin')}catch(e){}return}
   var role=(typeof S!=='undefined'&&S.user)?S.user.role:'';
-  if(role==='admin'){try{LS.setItem('uksssc_admin','1')}catch(e){}}
+  if(role==='admin'){try{LS.setItem('uksssc_admin','1')}catch(e){}setAnalyticsOptOut(true)}
   if(tok!==probedToken&&!adm.overview)loadOverview();
  }catch(e){}
 }
