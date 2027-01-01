@@ -118,7 +118,7 @@ testHTML=function(){const q=test.qs[test.idx];
  <div style="text-align:right"><div class="timer ${remain<300?'low':remain<600?'warn':''}" id="timer">${fmt(remain)}</div>
   <div class="sub">${test.paused?('⏸ '+(hi()?'रुका हुआ':'Paused')):(hi()?'शेष समय':'Time left')}${test.perQ?' • '+(hi()?'प्रति-प्रश्न':'per-question')+' <span id="qtimer"></span>':''}</div>
   <div id="qtools" style="display:flex;gap:7px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap">
-  ${q.q_hi?`<button type="button" class="sectab" style="padding:6px 11px" id="qlangbtn" onclick="test.qLang='${useHi?'en':'hi'}';refreshTest()">${useHi?'EN':'हिंदी'}</button>`:''}
+  ${q.q_hi?`<button type="button" class="sectab" style="padding:6px 11px" id="qlangbtn" onclick="test.qLang='${useHi?'en':'hi'}';S.lang=test.qLang;save();refreshTest()">${useHi?'EN primary':'हिंदी प्राथमिक'}</button>`:''}
   <button type="button" class="sectab" id="testbm" style="padding:6px 11px" onclick="testBookmark(${gi})">${bm?'★':'☆'} ${hi()?'बुकमार्क':'Bookmark'}</button>
   ${!(test.proctored||(test.qs.length>=20&&!/practice|अभ्यास|bookmarks|question of/i.test(test.title||'')))?`<button type="button" class="sectab" style="padding:6px 11px" id="pausebtn" onclick="togglePause()">${test.paused?'▶ '+(hi()?'जारी रखें':'Resume'):'⏸ '+(hi()?'रोकें':'Pause')}</button>`:''}
   ${test.proctored&&!document.fullscreenElement?`<button type="button" class="sectab" style="padding:6px 11px" onclick="document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})">⛶ ${hi()?'पूर्ण स्क्रीन':'Fullscreen'}</button>`:''}
@@ -126,7 +126,8 @@ testHTML=function(){const q=test.qs[test.idx];
   </div></div></div>
  <div class="qprog"><i id="qprogbar" style="width:${Math.round(c.answered/test.qs.length*100)}%"></i></div>
  <p class="qtext" id="qtext">${esc(useHi?q.q_hi:q.q)}</p>
- <div class="qopts" id="qopts" role="radiogroup">${opts.map((o,i)=>`<button type="button" class="opt ${test.ans[test.idx]===i?'sel':''}" data-opt="${i}" role="radio" aria-checked="${test.ans[test.idx]===i}" onclick="answer(${i})"><span class="bubble">${'ABCD'[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+ ${q.q_hi&&q.q_hi!==q.q?`<p class="qtext qtext2" id="qtext2" style="font-size:.92em;opacity:.82;margin-top:-6px">${esc(useHi?q.q:q.q_hi)}</p>`:'<p id="qtext2" style="display:none"></p>'}
+ <div class="qopts" id="qopts" role="radiogroup">${opts.map((o,i)=>{const alt=(useHi?q.o:q.o_hi)||[];return `<button type="button" class="opt ${test.ans[test.idx]===i?'sel':''}" data-opt="${i}" role="radio" aria-checked="${test.ans[test.idx]===i}" onclick="answer(${i})"><span class="bubble">${'ABCD'[i]}</span><span>${esc(o)}${alt[i]&&alt[i]!==o?`<small style="display:block;opacity:.75;font-weight:600">${esc(alt[i])}</small>`:''}</span></button>`}).join('')}</div>
  <div class="qinstr"><span>+1 ${hi()?'सही':'correct'}</span><span>−0.25 ${hi()?'गलत':'wrong'}</span><span>0 ${hi()?'छोड़ा':'skipped'}</span><span>${hi()?'कुंजी 1–4 / A–D':'Keys 1–4 / A–D'}</span>${pace?`<span>⏱ ~${pace}s/${hi()?'प्रश्न':'question'}</span>`:''}</div>
  <div class="qfoot qfoot2">
   <button type="button" class="btn btn-ghost" data-act="prev" ${test.idx===0?'disabled style="opacity:.45"':''} onclick="prevQ()">← ${t('prev')}</button>
@@ -170,18 +171,18 @@ function updateTestUI(){const q=test.qs[test.idx];
  const set=(id,txt)=>{const e=document.getElementById(id);if(e)e.textContent=txt};
  set('qhead',(hi()?'प्रश्न':'Question')+' '+(test.idx+1)+' / '+test.qs.length);
  set('qsub',sname(q.s)+' • '+q.ch+' • '+(hi()?({easy:'सरल',medium:'मध्यम',hard:'कठिन'}[q.d]||q.d):q.d)+' • +1 / −0.25');
- set('qtext',useHi?q.q_hi:q.q);
+ set('qtext',useHi?q.q_hi:q.q);const q2=document.getElementById('qtext2');if(q2){const alt=q.q_hi&&q.q_hi!==q.q?(useHi?q.q:q.q_hi):'';q2.textContent=alt;q2.style.display=alt?'':'none'}
  const box=document.getElementById('qopts');
  if(box.children.length!==opts.length){box.innerHTML=opts.map((o,i)=>`<button type="button" class="opt" data-opt="${i}" role="radio" onclick="answer(${i})"><span class="bubble">${'ABCD'[i]}</span><span></span></button>`).join('')}
  [...box.children].forEach((el,i)=>{el.classList.toggle('sel',test.ans[test.idx]===i);
   el.setAttribute('aria-checked',test.ans[test.idx]===i);
-  const tx=el.children[1];if(tx&&tx.textContent!==opts[i])tx.textContent=opts[i]});
+  const tx=el.children[1];const alt=((useHi?q.o:q.o_hi)||[])[i];const html=esc(opts[i])+(alt&&alt!==opts[i]?'<small style="display:block;opacity:.75;font-weight:600">'+esc(alt)+'</small>':'');if(tx&&tx.innerHTML!==html)tx.innerHTML=html});
  document.querySelectorAll('#palette .pal').forEach((el,i)=>{const cls=palClass(i);if(el.className!==cls)el.className=cls});
  const prev=document.querySelector('[data-act="prev"]');if(prev){prev.disabled=test.idx===0;prev.style.opacity=test.idx===0?.45:''}
  const mark=document.querySelector('[data-act="mark"]');if(mark)mark.textContent=test.marked[test.idx]?'⚑ '+(hi()?'चिह्न हटाएँ व आगे':'Unmark & Next'):'⚑ '+(hi()?'चिह्नित करें व आगे':'Mark & Next');
  const next=document.querySelector('[data-act="next"]');if(next)next.textContent=(test.idx===test.qs.length-1?(hi()?'समीक्षा व जमा करें':'Review & Submit'):(hi()?'सुरक्षित करें व आगे':'Save & Next'))+' →';
  const lb=document.getElementById('qlangbtn');
- if(lb){if(q.q_hi){lb.style.display='';lb.textContent=useHi?'EN':'हिंदी';lb.onclick=()=>{test.qLang=useHi?'en':'hi';refreshTest()}}else lb.style.display='none'}
+ if(lb){if(q.q_hi){lb.style.display='';lb.textContent=useHi?'EN primary':'हिंदी प्राथमिक';lb.onclick=()=>{test.qLang=useHi?'en':'hi';S.lang=test.qLang;save();refreshTest()}}else lb.style.display='none'}
  const bm=document.getElementById('testbm');if(bm){const on=S.bookmarks.includes(gi);
   bm.textContent=(on?'★':'☆')+' '+(hi()?'बुकमार्क':'Bookmark');bm.onclick=()=>testBookmark(gi)}
  const pb=document.getElementById('pausebtn');if(pb)pb.textContent=test.paused?'▶ '+(hi()?'जारी रखें':'Resume'):'⏸ '+(hi()?'रोकें':'Pause');

@@ -146,6 +146,26 @@ module.exports=async(req,res)=>{
    const r=await q('INSERT INTO uksssc_complaints(user_id,category,message,name,email,visitor_hash) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
     [cu?cu.id:null,cat,msg,String(body.name||'').trim().slice(0,60),String(body.email||'').trim().toLowerCase().slice(0,120),vid]);
    return res.json({ok:true,id:+r.rows[0].id})}
+
+  if(action==='leaderboard'){
+   const me=await user(req).catch(()=>null);
+   const period=['today','week','month','all'].includes(req.query.period)?req.query.period:'all';
+   const days={today:1,week:7,month:30,all:36500}[period];
+   const cutoff=Date.now()-days*86400000;
+   const r=await q(`SELECT u.id,u.name,st.state FROM uksssc_users u LEFT JOIN uksssc_state st ON st.user_id=u.id
+    WHERE u.email NOT LIKE '%@example.com' AND u.email NOT LIKE '%@example.org' AND u.email NOT LIKE '%@test.local'`);
+   const rows=r.rows.map(u=>{
+    const at=((u.state||{}).attempts||[]).filter(a=>(a.ts||new Date(a.date||0).getTime()||0)>=cutoff);
+    const answered=at.reduce((n,a)=>n+(+a.answered||(+a.correct||0)+(+a.wrong||0)),0);
+    const correct=at.reduce((n,a)=>n+(+a.correct||0),0);
+    const xp=answered*2+at.length*50;
+    const best=at.length?Math.max(...at.map(a=>a.total?Math.round((+a.score||0)/a.total*100):0)):0;
+    const streak=(()=>{const d=(u.state||{}).days||{};let n=0;const t=new Date();for(let i=0;i<365;i++){const k=new Date(t-i*86400000).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});if(d[k])n++;else if(i>0)break}return n})();
+    return{id:u.id,name:String(u.name||'Candidate').slice(0,40),xp,tests:at.length,answered,accuracy:answered?Math.round(correct/answered*100):0,best,streak};
+   }).filter(x=>x.tests>0||x.xp>0).sort((a,b)=>b.xp-a.xp||b.accuracy-a.accuracy||b.tests-a.tests);
+   rows.forEach((x,i)=>{x.rank=i+1;x.me=!!me&&x.id===me.id;delete x.id});
+   return res.json({ok:true,period,total:rows.length,updatedAt:Date.now(),rows:rows.slice(0,100),me:rows.find(x=>x.me)||null});
+  }
   if(action==='health'){await q('SELECT 1');return res.json({ok:true,db:true})}
   if(action==='register'||action==='login'){
    const email=String(body.email||'').trim().toLowerCase(),pw=String(body.password||''),name=String(body.name||'').trim();

@@ -1303,7 +1303,7 @@ function allChapters(){let a=[];if(!DATA||!DATA.subjects)return a;for(const[s,ch
 function stats(){let solved=0,correct=0,bySubj={};S.attempts.forEach(a=>{solved+=(a.answered!=null?a.answered:(a.correct||0)+(a.wrong||0));correct+=a.correct;Object.entries(a.bySubj||{}).forEach(([s,v])=>{bySubj[s]=bySubj[s]||{c:0,n:0};bySubj[s].c+=v.c;bySubj[s].n+=v.n})});
 let avg=S.attempts.length?Math.round(S.attempts.reduce((x,a)=>x+a.score/a.total*100,0)/S.attempts.length):0;
 return{solved,correct,bySubj,avg,acc:solved?Math.round(correct/solved*100):0}}
-function toggleLang(){S.lang=S.lang==='en'?'hi':'en';save();render()}
+function toggleLang(){S.lang=S.lang==='en'?'hi':'en';if(typeof test!=='undefined'&&test)test.qLang=S.lang;save();render()}
 function go(v){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'));document.querySelectorAll('.modalwrap,.scrim').forEach(m=>m.remove());if(v!=='test'&&document.fullscreenElement)Promise.resolve(document.exitFullscreen()).catch(()=>{});view=v;document.querySelector('.side').classList.remove('open');render();window.scrollTo(0,0)}
 
 function renderUserArea(){const el=$('#userarea');if(!el)return;const hi=S.lang==='hi';
@@ -1508,7 +1508,7 @@ const shuffle=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1])
 function pick(pool,n){return shuffle(pool).slice(0,Math.min(n,pool.length))}
 function startCustom(qs,title,mins,perQ){if(!qs.length){appAlert(S.lang==='hi'?'इस चयन हेतु प्रश्न उपलब्ध नहीं हैं।':'No questions available for this selection.','📭');return}
  test={qs,title,idx:0,ans:{},marked:{},deadline:Date.now()+mins*60000,perQ:perQ||0,qDeadline:perQ?Date.now()+perQ*1000:0,started:Date.now()};
- localStorage.setItem('uksssc_active',JSON.stringify(test));view='test';render()}
+ test.qLang=S.lang;localStorage.setItem('uksssc_active',JSON.stringify(test));view='test';render();try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
 function startMock(kind){
  const hindi=DATA.questions.filter(q=>/hindi/i.test(q.s)),uk=DATA.questions.filter(q=>/uttarakhand/i.test(q.s)),gs=DATA.questions.filter(q=>['GK/GS','Reasoning','Indian History','Geography','Polity Economy','Computer Science','Current Affairs'].includes(q.s));
  if(kind==='full')startCustom([...pick(hindi,20),...pick(gs,40),...pick(uk,40)],t('startmock')+' — 100Q',120);
@@ -1835,13 +1835,13 @@ function confirmSubmitTest(){if(!test||test.submitted)return;const hi=S.lang==='
  `<button class="btn btn-ghost" onclick="closeModal()">${hi?'रद्द करें':'Cancel'}</button><button type="button" id="confirmsubmit" class="btn submitbtn">${hi?'हाँ, जमा करें':'Yes, Submit'} ✓</button>`);
  const b=document.getElementById('confirmsubmit');if(b)b.addEventListener('click',()=>{b.disabled=true;b.textContent=hi?'जमा हो रहा है…':'Submitting…';requestAnimationFrame(()=>setTimeout(()=>{closeModal();submitTest()},0))})}
 let __qIndex=null;
-function submitTest(){revFilter='all';revShow=10;if(!test||test.submitted)return;test.submitted=true;clearInterval(timerInt);let correct=0,wrong=0,bySubj={},byChap={};
+function submitTest(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}revFilter='all';revShow=10;if(!test||test.submitted)return;test.submitted=true;clearInterval(timerInt);let correct=0,wrong=0,bySubj={},byChap={};
  test.qs.forEach((q,i)=>{bySubj[q.s]=bySubj[q.s]||{c:0,n:0};byChap[q.ch]=byChap[q.ch]||{c:0,n:0};if(test.ans[i]!==undefined){bySubj[q.s].n++;byChap[q.ch].n++}
   if(test.ans[i]===q.a){correct++;bySubj[q.s].c++;byChap[q.ch].c++}else if(test.ans[i]!==undefined)wrong++});
  const score=+(correct-wrong*0.25).toFixed(2),mins=Math.max(1,Math.round((Date.now()-test.started)/60000));
  if(!__qIndex){__qIndex=new Map(DATA.questions.map((q,i)=>[q,i]))}const qids=test.qs.map(q=>__qIndex.get(q)??-1);S.seenQ=S.seenQ||{};
  test.qs.forEach((q,i)=>{const gi=qids[i];if(gi>=0&&test.ans[i]!==undefined)S.seenQ[gi]=test.ans[i]===q.a?1:0});
- S.attempts.push({title:test.title,score,total:test.qs.length,correct,wrong,answered:correct+wrong,qids,date:todayKey(),bySubj,byChap});
+ S.attempts.push({ts:Date.now(),title:test.title,score,total:test.qs.length,correct,wrong,answered:correct+wrong,qids,date:todayKey(),bySubj,byChap});
  S.days[todayKey()]=1;S.mins[todayKey()]=(S.mins[todayKey()]||0)+mins;S.bestStreak=Math.max(S.bestStreak||0,streak());save();
  localStorage.removeItem('uksssc_active');test.result={score,correct,wrong,skipped:test.qs.length-correct-wrong,byChap,bySubj,durationSec:Math.round((Date.now()-test.started)/1000),title:test.title};resTab='result';view='result';render()}
 
@@ -3127,5 +3127,5 @@ html{scrollbar-gutter:stable}
  html[data-theme=dark] .sidelogo{border-bottom-color:#3d3d3d!important}
 }
 </style>
-<script src="final-polish.js"></script><script src="hero-layered.js"></script><script src="date-picker.js"></script><script src="analytics.js?v=5"></script><script src="login-valley.js"></script><script src="focus-mode.js?v=1"></script>
+<script src="final-polish.js"></script><script src="hero-layered.js"></script><script src="date-picker.js"></script><script src="analytics.js?v=5"></script><script src="login-valley.js"></script><script src="focus-mode.js?v=1"></script><script src="leaderboard.js?v=1"></script>
 </body></html>
