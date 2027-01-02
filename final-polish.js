@@ -13,8 +13,11 @@ css.textContent=[
 /* page + shell surfaces: cream everywhere, no white */
 'body{background:linear-gradient(180deg,var(--cream-bg),var(--cream-bg2))!important;color:var(--g-body)!important}',
 'html[data-theme=dark] body{background:linear-gradient(180deg,var(--cream-bg),var(--cream-bg2))!important}',
-'.top{background:linear-gradient(180deg,#fff6e3f5,#f9ecd4f2)!important;border-bottom:1px solid var(--tan)!important;backdrop-filter:none!important}',
-'html[data-theme=dark] .top{background:linear-gradient(180deg,#2e2114f5,#241a10f2)!important}',
+'.top{background:linear-gradient(180deg,#fff6e3,#f9ecd4)!important;border-bottom:1px solid var(--tan)!important;backdrop-filter:none!important;box-shadow:0 1px 0 var(--tan)!important}',
+'.side .sitem span{flex:1 1 auto;min-width:0;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.25}',
+'.sidelogo>div{min-width:0;flex:1 1 auto}.sidelogo small,.sidelogo span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;letter-spacing:.14em}.sidelogo span{white-space:nowrap!important;letter-spacing:.8px!important;font-size:10.5px!important}',
+'.toast{cursor:pointer}',
+'html[data-theme=dark] .top{background:linear-gradient(180deg,#2e2114,#241a10)!important}',
 '.side{background:linear-gradient(180deg,#f9ecd4,#f4e2c2)!important;border-right:1px solid var(--tan)!important}',
 'html[data-theme=dark] .side{background:linear-gradient(180deg,#2a1e10,#20160c)!important}',
 '.sidelogo,.sideprofile{border-color:var(--tan)!important}',

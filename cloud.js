@@ -86,11 +86,11 @@ document.addEventListener('keydown',e=>{if(view!=='test')return;
 /* Real-time current affairs */
 window.__caUpdated=null;
 let __caRefreshing=false;
-async function loadLiveCA(refresh){const hi=S.lang==='hi';
+async function loadLiveCA(refresh,manual){const hi=S.lang==='hi';
  if(refresh){if(__caRefreshing)return null;__caRefreshing=true;
   const btn=document.getElementById('carefreshbtn');
   if(btn){btn.disabled=true;btn.style.opacity='.75';btn.textContent='⟳ '+(hi?'ताज़ा समाचार लाए जा रहे हैं…':'Fetching fresh news…')}
-  toast(hi?'ताज़ा समाचार लाए जा रहे हैं…':'Fetching fresh news…')}
+  if(manual)toast(hi?'ताज़ा समाचार लाए जा रहे हैं…':'Fetching fresh news…')}
  const before=DATA?DATA.ca.length:0;
  try{const d=await Promise.race([window.__api(refresh?'ca-refresh':'ca'),
    new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),45000))]);
@@ -100,16 +100,16 @@ async function loadLiveCA(refresh){const hi=S.lang==='hi';
  DATA.ca=[...live,...DATA.ca.filter(x=>!seen.has(x.link))];
  if(view==='current'||view==='dashboard')render();
  if(refresh){__caRefreshing=false;const added=Math.max(0,DATA.ca.length-before);
-  const srv=d.added;toast((srv||added)?(hi?'✓ '+(srv??added)+' नए समाचार जोड़े गए':'✓ '+(srv??added)+' new items added'):(hi?'✓ अद्यतन पूर्ण — कोई नया समाचार नहीं':'✓ Up to date — no new items'))}
+  const srv=d.added;if(manual)toast((srv||added)?(hi?'✓ '+(srv??added)+' नए समाचार जोड़े गए':'✓ '+(srv??added)+' new items added'):(hi?'✓ अद्यतन पूर्ण — कोई नया समाचार नहीं':'✓ Up to date — no new items'))}
  return d}catch(e){if(refresh){__caRefreshing=false;
-   toast(e.message==='timeout'?(hi?'समय समाप्त — नेटवर्क धीमा है, पुनः प्रयास करें':'Timed out — network slow, please retry'):(hi?'ताज़ा नहीं हो सका — पुनः प्रयास करें':'Refresh failed — please retry'));
+   if(manual)toast(e.message==='timeout'?(hi?'समय समाप्त — नेटवर्क धीमा है, पुनः प्रयास करें':'Timed out — network slow, please retry'):(hi?'ताज़ा नहीं हो सका — पुनः प्रयास करें':'Refresh failed — please retry'));
    if(view==='current'||view==='dashboard')render()}return null}}
 window.loadLiveCA=loadLiveCA;
-(function retryCA(n){if(DATA){loadLiveCA(false).then(d=>{const age=d&&d.lastUpdated?Date.now()-new Date(d.lastUpdated).getTime():1e15;if(age>2*3600*1000)loadLiveCA(true)})}else if(n<20)setTimeout(()=>retryCA(n+1),700)})(0);
+(function retryCA(n){if(DATA){loadLiveCA(false).then(d=>{const age=d&&d.lastUpdated?Date.now()-new Date(d.lastUpdated).getTime():1e15;if(age>2*3600*1000)loadLiveCA(true,false)})}else if(n<20)setTimeout(()=>retryCA(n+1),700)})(0);
 const origCA=currentHTML2;
 currentHTML2=function(){let h=origCA();
  const upd=window.__caUpdated?new Date(window.__caUpdated).toLocaleString(S.lang==='hi'?'hi-IN':'en-IN'):'—';
- const banner=`<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span><b>${S.lang==='hi'?'लाइव समसामयिक घटनाएँ':'Live Current Affairs'}</b><span class="sub">${S.lang==='hi'?'अंतिम अद्यतन':'Last updated'}: ${upd} • The Hindu / Indian Express / Amar Ujala / Jagran / BBC Hindi / PIB (EN+HI)</span><button id="carefreshbtn" class="btn submitbtn" style="margin-left:auto" onclick="loadLiveCA(true)">↻ ${S.lang==='hi'?'अभी ताज़ा करें':'Refresh now'}</button></div>`;
+ const banner=`<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span><b>${S.lang==='hi'?'लाइव समसामयिक घटनाएँ':'Live Current Affairs'}</b><span class="sub">${S.lang==='hi'?'अंतिम अद्यतन':'Last updated'}: ${upd} • The Hindu / Indian Express / Amar Ujala / Jagran / BBC Hindi / PIB (EN+HI)</span><button id="carefreshbtn" class="btn submitbtn" style="margin-left:auto" onclick="loadLiveCA(true,true)">↻ ${S.lang==='hi'?'अभी ताज़ा करें':'Refresh now'}</button></div>`;
  return banner+h};
 
 /* === Proper auth pages (login/register/reset/account) === */
