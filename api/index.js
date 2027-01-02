@@ -345,7 +345,8 @@ module.exports=async(req,res)=>{
    return res.json({ok:true,version:+r.rows[0].version})}
   if(action==='attempt-start'){
    await q("UPDATE uksssc_attempts SET status='abandoned' WHERE user_id=$1 AND status='active'",[u.id]);
-   const mins=Math.min(300,Math.max(1,+body.mins||24));
+   const mins=Math.min(240,Math.max(1,Math.round(+body.mins)||24));
+   await q("UPDATE uksssc_attempts SET status='abandoned' WHERE user_id=$1 AND status='active'",[u.id]);
    const r=await q("INSERT INTO uksssc_attempts(user_id,title,deadline,state) VALUES($1,$2,now()+($3||' minutes')::interval,$4) RETURNING id,deadline",
     [u.id,String(body.title||'Test').slice(0,200),String(mins),JSON.stringify(body.state||{})]);
    return res.json({attemptId:r.rows[0].id,deadline:new Date(r.rows[0].deadline).getTime(),serverNow:Date.now()})}

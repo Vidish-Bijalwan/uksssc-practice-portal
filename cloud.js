@@ -52,7 +52,7 @@ startCustom=function(qs,title,mins,perQ){origStart(qs,title,mins,perQ);if(!test)
  test.proctor={warnings:0,tabSwitches:0,startedAt:Date.now(),perQTime:{},events:[]};test.qStart=Date.now();
  const proctored=qs.length>=20&&!/practice|अभ्यास|bookmarks|question of/i.test(title||'');test.proctored=proctored;if(proctored&&innerWidth>820&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
  toast(proctored?(S.lang==='hi'?'🔒 प्रॉक्टर्ड परीक्षा — टैब बदलने पर चेतावनी मिलेगी':'🔒 Proctored exam — tab switch = warning'):(S.lang==='hi'?'अभ्यास मोड — प्रॉक्टरिंग नहीं':'Practice mode — no proctoring'));
- if(localStorage.uksssc_token){api('attempt-start','POST',{title,mins,state:test}).then(d=>{test.attemptId=d.attemptId;test.deadline=d.deadline;saveActive();render()}).catch(()=>{})}};
+ if(localStorage.uksssc_token){const _t=test,_m=test.mins||mins;api('attempt-start','POST',{title,mins:_m,state:test}).then(d=>{if(test!==_t||test.submitted)return;test.attemptId=d.attemptId;const dl=+d.deadline;if(dl>Date.now()+(_m-2)*60000&&dl<Date.now()+(_m+2)*60000)test.deadline=dl;saveActive();render()}).catch(()=>{})}};
 const origSaveActive=saveActive;
 saveActive=function(){origSaveActive();if(test&&test.attemptId&&localStorage.uksssc_token){
  clearTimeout(window.__at);window.__at=setTimeout(()=>api('attempt-sync','POST',{attemptId:test.attemptId,state:test,warnings:(test.proctor||{}).warnings||0}).catch(()=>{}),500)}};

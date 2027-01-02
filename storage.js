@@ -149,10 +149,11 @@ async function pull(){
   if(d.activeAttempt&&d.activeAttempt.state&&d.activeAttempt.state.qs&&view!=='test'){
    const local=(()=>{try{return JSON.parse(LS.uksssc_active||'null')}catch(e){return null}})();
    const srvTs=d.activeAttempt.state._ts||0,locTs=(local&&local._ts)||0;
-   if(srvTs>=locTs){test=d.activeAttempt.state;test.attemptId=d.activeAttempt.id;
-    test.deadline=new Date(d.activeAttempt.deadline).getTime();
-    if(test.deadline>Date.now()){view='test';localStorage.uksssc_active=JSON.stringify(test);
-     toast(hi()?'परीक्षा पुनः प्रारंभ — सर्वर समय जारी है':'Exam resumed — server timer running')}}}
+   if(srvTs>=locTs){const _dl=new Date(d.activeAttempt.deadline).getTime();
+    if(_dl>Date.now()&&_dl-Date.now()<=240*60000){test=d.activeAttempt.state;test.attemptId=d.activeAttempt.id;test.deadline=_dl;
+     localStorage.uksssc_active=JSON.stringify(test);
+     if(view==='dashboard'){view='test';toast(hi()?'परीक्षा पुनः प्रारंभ — सर्वर समय जारी है':'Exam resumed — server timer running')}
+     else toast(hi()?'पिछला टेस्ट जारी रखने हेतु उपलब्ध है — डैशबोर्ड से जारी रखें':'Previous test available to resume from Dashboard')}}}
   render();
  }catch(e){if(/Login/.test(e.message)){LS.removeItem('uksssc_token');S.user=null;save();render();setStatus()}}}
 window.__pullState=pull;

@@ -161,8 +161,8 @@ coveredHTML=function(){
      return `<button class="s7-bchip ${on?'on':''}" ${has?'':'disabled title="'+(hi?'पहले अध्याय पूर्ण करें':'Mark a chapter covered first')+'"'} onclick="covToggleSubject('${subj}')">${sname(subj)} ${on?'✓':'+'}</button>`}).join('')}
   </div>
   <div class="s7-brow" style="margin-top:16px">
-   <label class="s7-bnum">${hi?'प्रश्न':'Questions'} <input type="number" min="5" max="100" value="${b.count}" onchange="covSetNum('count',this.value,5,100)"></label>
-   <label class="s7-bnum">${hi?'मिनट':'Minutes'} <input type="number" min="5" max="240" value="${b.mins}" onchange="covSetNum('mins',this.value,5,240)"></label>
+   <label class="s7-bnum">${hi?'प्रश्न':'Questions'} <input id="cov-count" type="number" min="5" max="100" value="${b.count}" oninput="covSetNumLive('count',this.value,5,100)" onchange="covSetNumLive('count',this.value,5,100);this.value=covB().count"></label>
+   <label class="s7-bnum">${hi?'मिनट':'Minutes'} <input id="cov-mins" type="number" min="5" max="240" value="${b.mins}" oninput="covSetNumLive('mins',this.value,5,240)" onchange="covSetNumLive('mins',this.value,5,240);this.value=covB().mins"></label>
    <span class="s7-bnum">${hi?'कठिनाई':'Difficulty'} ${b.easy}/${b.medium}/${b.hard}</span>
    <button class="s7-btn primary" ${selBuilder.length&&pool.subj.length?'':'disabled style="opacity:.5"'} onclick="startCovered()">${hi?'कस्टम टेस्ट प्रारंभ करें':'Start Custom Test'} →</button>
   </div></section>

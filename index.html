@@ -1507,7 +1507,8 @@ if(!window.__qodTimer){window.__qodTimer=setInterval(()=>{const e=document.getEl
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
 function pick(pool,n){return shuffle(pool).slice(0,Math.min(n,pool.length))}
 function startCustom(qs,title,mins,perQ){if(!qs.length){appAlert(S.lang==='hi'?'इस चयन हेतु प्रश्न उपलब्ध नहीं हैं।':'No questions available for this selection.','📭');return}
- test={qs,title,idx:0,ans:{},marked:{},deadline:Date.now()+mins*60000,perQ:perQ||0,qDeadline:perQ?Date.now()+perQ*1000:0,started:Date.now()};
+ mins=Math.max(1,Math.min(240,Math.round(+mins)||30));perQ=perQ?Math.max(5,Math.min(600,Math.round(+perQ)||0)):0;
+ test={qs,title,idx:0,ans:{},marked:{},mins,expectedCount:qs.length,deadline:Date.now()+mins*60000,perQ,qDeadline:perQ?Date.now()+perQ*1000:0,started:Date.now()};
  test.qLang=S.lang;localStorage.setItem('uksssc_active',JSON.stringify(test));view='test';render();try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
 function pickMix(pool,n,pyqN){const pyq=pool.filter(q=>/^PYQ/.test(q.src||'')),rest=pool.filter(q=>!/^PYQ/.test(q.src||''));const a=pick(pyq,Math.min(pyqN,pyq.length));return shuffle([...a,...pick(rest,n-a.length)])}
 function startMock(kind){
@@ -1608,8 +1609,8 @@ function coveredHTML(){const hi=S.lang==='hi',b=covB(),total=allChapters().lengt
   <div class="covmixlab"><span>${b.easy}% ${hi?'सरल':'Easy'}</span><span>${b.medium}% ${hi?'मध्यम':'Moderate'}</span><span>${b.hard}% ${hi?'कठिन':'Difficult'}</span></div>
   <h4>${hi?'प्रश्न व अवधि':'QUESTIONS & DURATION'}</h4>
   <div class="covqd">
-   <div><label>${hi?'प्रश्नों की संख्या':'No. of Questions'}</label><div class="covstep"><input type="number" min="5" max="100" value="${b.count}" onchange="covSetNum('count',this.value,5,100)"><button aria-label="less" onclick="covStep('count',-5,5,100)">−</button><button aria-label="more" onclick="covStep('count',5,5,100)">+</button></div></div>
-   <div><label>${b.perQ?(hi?'प्रति-प्रश्न समय':'Per-question time'):(hi?'कुल समय':'Total Time')}</label><div class="covstep"><input type="number" min="5" max="240" value="${b.mins}" onchange="covSetNum('mins',this.value,5,240)"><button aria-label="less" onclick="covStep('mins',-5,5,240)">−</button><button aria-label="more" onclick="covStep('mins',5,5,240)">+</button></div></div>
+   <div><label>${hi?'प्रश्नों की संख्या':'No. of Questions'}</label><div class="covstep"><input id="cov-count" type="number" min="5" max="100" value="${b.count}" oninput="covSetNumLive('count',this.value,5,100)" onchange="covSetNumLive('count',this.value,5,100);this.value=covB().count"><button aria-label="less" onclick="covStep('count',-5,5,100)">−</button><button aria-label="more" onclick="covStep('count',5,5,100)">+</button></div></div>
+   <div><label>${b.perQ?(hi?'प्रति-प्रश्न समय':'Per-question time'):(hi?'कुल समय':'Total Time')}</label><div class="covstep"><input id="cov-mins" type="number" min="5" max="240" value="${b.mins}" oninput="covSetNumLive('mins',this.value,5,240)" onchange="covSetNumLive('mins',this.value,5,240);this.value=covB().mins"><button aria-label="less" onclick="covStep('mins',-5,5,240)">−</button><button aria-label="more" onclick="covStep('mins',5,5,240)">+</button></div></div>
   </div><div class="covavg">◷ ${hi?'औसत समय प्रति प्रश्न':'Avg. time per question'}: ${avgSec} ${hi?'सेकंड':'sec'} • ${b.mins} ${hi?'मिनट':'min'}</div>
   <div class="covtoggle"><span class="tic"><img src="icons/timer.svg" alt=""></span><div><b>${hi?'प्रति-प्रश्न समय':'Per-question timer'}</b><small>${b.perQ?(hi?'हर प्रश्न पर समय समाप्त होते ही अगला प्रश्न':'Moves on when each question timer ends'):(hi?'बंद = कुल समय का काउंटडाउन':'Off = total countdown timer')}</small></div>
    <button class="switch ${b.perQ?'on':''}" role="switch" aria-checked="${!!b.perQ}" aria-label="${hi?'प्रति-प्रश्न समय':'Per-question timer'}" onclick="covToggle('perQ')"><span class="sw-thumb"></span></button></div>
@@ -1676,6 +1677,7 @@ function covSetDiff(k,v){const b=covB();v=Math.max(0,Math.min(100,Math.round(+v/
  else{b[others[0]]=Math.round(rest*b[others[0]]/sum/5)*5;b[others[1]]=rest-b[others[0]]}
  b[k]=v;covSave();render()}
 function covSetNum(k,v,lo,hi2){const b=covB();b[k]=Math.max(lo,Math.min(hi2,Math.round(+v||lo)));covSave();render()}
+function covSetNumLive(k,v,lo,hi2){const b=covB();const n=Math.round(+v);if(n)b[k]=Math.max(lo,Math.min(hi2,n));covSave()}
 function covStep(k,d,lo,hi2){covSetNum(k,covB()[k]+d,lo,hi2)}
 function covToggle(k){const b=covB();b[k]=!b[k];covSave();render()}
 function covToggleSubject(subj){const b=covB();let sel=covSelectedSubjects();
@@ -1697,6 +1699,10 @@ function markSubject(subj,on){const keys=(DATA.subjects[subj]||[]).map(c=>subj+'
  S.covered=on?[...new Set([...S.covered,...keys])]:S.covered.filter(k=>!keys.includes(k));save();if(window.__syncNow)__syncNow();render()}
 function toggleCovered(k,on){S.covered=on?[...new Set([...S.covered,k])]:S.covered.filter(x=>x!==k);save();if(window.__syncNow)__syncNow();navHTML()}
 function startCovered(){const hi=S.lang==='hi',b=covB(),sel=covSelectedSubjects();
+ const _ci=document.getElementById('cov-count'),_mi=document.getElementById('cov-mins');
+ if(_ci&&_ci.value!=='')b.count=Math.max(5,Math.min(100,Math.round(+_ci.value)||50));
+ if(_mi&&_mi.value!=='')b.mins=Math.max(5,Math.min(240,Math.round(+_mi.value)||60));
+ b.count=Math.max(5,Math.min(100,Math.round(+b.count)||50));b.mins=Math.max(5,Math.min(240,Math.round(+b.mins)||60));covSave();
  if(!S.covered.length){appAlert(hi?'पहले अध्याय पूर्ण चिह्नित करें — फिर केवल उन्हीं से टेस्ट बनेगा।':'Mark chapters as covered first — the test is built only from covered chapters.','📚');return}
  if(!sel.length){appAlert(hi?'टेस्ट निर्माता में कम से कम एक विषय चुनें।':'Select at least one subject in the test builder.','📚');return}
  const pool=covPool(sel),alloc=covAlloc(),used=new Set();let qs=[];
@@ -1706,6 +1712,7 @@ function startCovered(){const hi=S.lang==='hi',b=covB(),sel=covSelectedSubjects(
   if(got.length<alloc[d])got=[...got,...take(pool.exact,alloc[d]-got.length)];
   if(got.length<alloc[d])got=[...got,...take(pool.subj,alloc[d]-got.length)];qs=[...qs,...got]});
  if(qs.length<b.count)qs=[...qs,...take(pool.subj,b.count-qs.length)];
+ if(qs.length<b.count)qs=[...qs,...take(DATA.questions,b.count-qs.length)];
  qs=qs.slice(0,b.count);if(b.shuffle)qs=shuffle(qs);
  const perQ=b.perQ?Math.max(10,Math.round(b.mins*60/Math.max(1,qs.length))):0;
  startCustom(qs,t('custom')+' — '+qs.length+'Q',b.mins,perQ)}
@@ -2124,6 +2131,21 @@ let prac={subj:'Uttarakhand GK',chaps:null,diff:'',count:25,mins:30,allSubj:fals
 function pracPool(){let pool=DATA.questions.filter(q=>prac.allSubj||q.s.toLowerCase()===prac.subj.toLowerCase());
  if(prac.chaps&&!prac.allSubj)pool=pool.filter(q=>prac.chaps.has(q.ch));
  if(prac.diff)pool=pool.filter(q=>q.d===prac.diff);return pool}
+function pracSyncSummary(){const pool=pracPool().length,c=Math.max(5,Math.min(100,Math.round(+prac.count)||25)),m=Math.max(5,Math.min(180,Math.round(+prac.mins)||30));
+ const q=document.getElementById('prac-sum-q');if(q)q.textContent=Math.min(c,Math.max(pool,c))+' / '+c;
+ const t=document.getElementById('prac-sum-t');if(t)t.textContent=m+' '+(S.lang==='hi'?'मिनट':'min');
+ const a=document.getElementById('prac-avg');if(a)a.textContent=Math.round(m*60/c)}
+function startPracticeExact(){const hi=S.lang==='hi';
+ const ci=document.getElementById('prac-count'),mi=document.getElementById('prac-mins');
+ if(ci&&ci.value!=='')prac.count=+ci.value;if(mi&&mi.value!=='')prac.mins=+mi.value;
+ prac.count=Math.max(5,Math.min(100,Math.round(+prac.count)||25));
+ prac.mins=Math.max(5,Math.min(180,Math.round(+prac.mins)||30));
+ let pool=pracPool();const seen=new Set(pool);let topped=false;
+ if(pool.length<prac.count&&!prac.allSubj){const extra=DATA.questions.filter(q=>q.s.toLowerCase()===prac.subj.toLowerCase()&&!seen.has(q));extra.forEach(q=>seen.add(q));pool=[...pool,...extra];topped=true}
+ if(pool.length<prac.count){const extra=DATA.questions.filter(q=>!seen.has(q));pool=[...pool,...extra];topped=true}
+ const qs=pick(pool,prac.count);
+ if(topped)toast(hi?'चयन में प्रश्न कम थे — ठीक '+qs.length+' प्रश्न पूरे करने हेतु विषय से जोड़े गए':'Selection had fewer questions — topped up from the subject to exactly '+qs.length);
+ startCustom(qs,t('practice')+' — '+(prac.allSubj?(hi?'सभी विषय':'All Subjects'):sname(prac.subj))+' — '+qs.length+'Q',prac.mins)}
 function pracToggleChap(c){if(!prac.chaps)prac.chaps=new Set(DATA.subjects[prac.subj]||[]);
  prac.chaps.has(c)?prac.chaps.delete(c):prac.chaps.add(c);render()}
 function pracSelectAll(on){prac.chaps=on?null:new Set();render()}
@@ -2204,17 +2226,18 @@ practiceHTML=function(){const hi=S.lang==='hi';
    <div style="display:grid;grid-template-columns:repeat(4,1fr);background:var(--grad-soft);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px">
    ${diffs.map(([k,l])=>`<button onclick="prac.diff='${k}';render()" style="border:0;border-radius:9px;padding:10px 3px;cursor:pointer;font:inherit;font-weight:600;font-size:13px;${prac.diff===k?'background:linear-gradient(135deg,#5c5c5c,#3d3d3d);color:#f5f5f5':'background:transparent;color:var(--g-sec)'}">${l}</button>`).join('')}</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px">
-    <div><label>${hi?'प्रश्न':'Questions'}</label><div class="covstep"><input type="number" min="5" max="100" value="${prac.count}" onchange="prac.count=Math.max(5,Math.min(100,+this.value||25));render()"><button onclick="prac.count=Math.max(5,prac.count-5);render()">−</button><button onclick="prac.count=Math.min(100,prac.count+5);render()">+</button></div></div>
-    <div><label>${hi?'समय (मिनट)':'Timer (min)'}</label><div class="covstep"><input type="number" min="5" max="180" value="${prac.mins}" onchange="prac.mins=Math.max(5,Math.min(180,+this.value||30));render()"><button onclick="prac.mins=Math.max(5,prac.mins-5);render()">−</button><button onclick="prac.mins=Math.min(180,prac.mins+5);render()">+</button></div></div>
+    <div><label>${hi?'प्रश्न':'Questions'}</label><div class="covstep"><input id="prac-count" type="number" min="5" max="100" value="${prac.count}" oninput="prac.count=+this.value||prac.count;pracSyncSummary()" onchange="prac.count=Math.max(5,Math.min(100,Math.round(+this.value)||25));this.value=prac.count;pracSyncSummary()"><button onclick="prac.count=Math.max(5,prac.count-5);render()">−</button><button onclick="prac.count=Math.min(100,prac.count+5);render()">+</button></div></div>
+    <div><label>${hi?'समय (मिनट)':'Timer (min)'}</label><div class="covstep"><input id="prac-mins" type="number" min="5" max="180" value="${prac.mins}" oninput="prac.mins=+this.value||prac.mins;pracSyncSummary()" onchange="prac.mins=Math.max(5,Math.min(180,Math.round(+this.value)||30));this.value=prac.mins;pracSyncSummary()"><button onclick="prac.mins=Math.max(5,prac.mins-5);render()">−</button><button onclick="prac.mins=Math.min(180,prac.mins+5);render()">+</button></div></div>
    </div>
-   <p class="sub" style="margin:14px 0 0">◷ ${hi?'औसत':'Avg.'} ${Math.round(prac.mins*60/prac.count)}s ${hi?'प्रति प्रश्न':'per question'} • ${hi?'ऋणात्मक अंकन':'Negative marking'} −0.25</p>
+   <p class="sub" style="margin:14px 0 0">◷ ${hi?'औसत':'Avg.'} <span id="prac-avg">${Math.round(prac.mins*60/prac.count)}</span>s ${hi?'प्रति प्रश्न':'per question'} • ${hi?'ऋणात्मक अंकन':'Negative marking'} −0.25</p>
    <div class="covsum" style="margin-top:16px">
     <div><span>${hi?'विषय':'Subject'}</span><b>${prac.allSubj?(hi?'सभी विषय':'All Subjects'):sname(prac.subj)}</b></div>
     <div><span>${hi?'अध्याय':'Chapters'}</span><b>${selCount}</b></div>
-    <div><span>${hi?'प्रश्न':'Questions'}</span><b>${Math.min(prac.count,pool.length)} / ${prac.count}</b></div>
+    <div><span>${hi?'प्रश्न':'Questions'}</span><b id="prac-sum-q">${Math.min(prac.count,pool.length)} / ${prac.count}</b></div>
+   <div><span>${hi?'समय':'Timer'}</span><b id="prac-sum-t">${prac.mins} ${hi?'मिनट':'min'}</b></div>
    </div>
    ${pool.length?'':`<p class="sub" style="margin-top:12px">${hi?'इस चयन हेतु प्रश्न नहीं हैं — अध्याय/कठिनाई बदलें।':'No questions for this selection — change chapters/difficulty.'}</p>`}
-   <button class="btn submitbtn" style="width:100%;margin-top:16px" ${pool.length?'':'disabled'} onclick="startCustom(pick(pracPool(),prac.count),t('practice')+' — '+(prac.allSubj?'${hi?'सभी विषय':'All Subjects'}':sname(prac.subj))+' — '+Math.min(prac.count,pracPool().length)+'Q',prac.mins)">${hi?'अभ्यास प्रारंभ करें':'Start Practice'} →</button>
+   <button class="btn submitbtn" style="width:100%;margin-top:16px" ${pool.length?'':'disabled'} onclick="startPracticeExact()">${hi?'अभ्यास प्रारंभ करें':'Start Practice'} →</button>
   </div>
  </div>`};
 
