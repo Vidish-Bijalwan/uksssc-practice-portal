@@ -2,7 +2,7 @@
 <title>UKSSSC Police Constable Mock Test, PYQ & Practice Portal</title><link rel="canonical" href="https://uksssc-practice-portal.vercel.app/"><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><meta name="author" content="UKSSSC Practice Portal"><meta name="description" content="UKSSSC Police Constable practice portal: OMR mock tests, chapter-wise practice, PYQ pattern, day-wise current affairs, flash notes. English / हिन्दी."><meta name="theme-color" content="#f6ead3"><script>try{var __t=localStorage.getItem("uksssc_theme");if(!__t){try{__t=JSON.parse(localStorage.getItem("uksssc_v3")||"{}").theme}catch(e){}}if(!__t)__t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=__t}catch(e){}</script><meta property="og:type" content="website"><meta property="og:site_name" content="UKSSSC Practice Portal"><meta property="og:locale" content="en_IN"><meta property="og:url" content="https://uksssc-practice-portal.vercel.app/"><meta property="og:title" content="UKSSSC Police Constable Mock Test, PYQ & Practice Portal"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="UKSSSC Police Constable Mock Test & Practice Portal"><meta name="twitter:description" content="OMR mocks, chapter-wise practice, previous papers, daily current affairs — English / हिन्दी."><meta name="twitter:image" content="https://uksssc-practice-portal.vercel.app/icons/icon-512.png?v=2">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"UKSSSC Practice Portal","url":"https://uksssc-practice-portal.vercel.app/","inLanguage":["en-IN","hi-IN"]},{"@type":"WebApplication","name":"UKSSSC Practice Portal","applicationCategory":"EducationalApplication","operatingSystem":"Web","url":"https://uksssc-practice-portal.vercel.app/","description":"UKSSSC Police Constable OMR mock tests, chapter-wise practice, previous papers and daily current affairs in English and Hindi."},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is the UKSSSC Police Constable exam pattern?","acceptedAnswer":{"@type":"Answer","text":"100 MCQs, 100 marks, 2 hours: General Hindi 20, GK and GS 40, Uttarakhand GK 40. Marking is +1 correct and -0.25 wrong."}},{"@type":"Question","name":"Is this the official UKSSSC website?","acceptedAnswer":{"@type":"Answer","text":"No. This is an independent practice portal. Official notices are on sssc.uk.gov.in."}}]}]}</script><meta property="og:description" content="OMR mocks, practice, PYQ pattern, day-wise current affairs — English / हिन्दी."><meta property="og:image" content="https://uksssc-practice-portal.vercel.app/icons/icon-512.png?v=2">
 <link rel="icon" href="icons/favicon.ico?v=2" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2"><link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2"><link rel="manifest" href="manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" href="data.json?v=clean2" as="fetch" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" href="data.json?v=bank20270102" as="fetch" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style id="boot-css">
 #bootloader{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(180deg,#f6ead3,#f1dfc0);color:#0a2a5e;font-family:Inter,system-ui,sans-serif}
 html[data-theme=dark] #bootloader{background:linear-gradient(180deg,#241a10,#1c130b);color:#f7ecd8}
@@ -1509,13 +1509,14 @@ function pick(pool,n){return shuffle(pool).slice(0,Math.min(n,pool.length))}
 function startCustom(qs,title,mins,perQ){if(!qs.length){appAlert(S.lang==='hi'?'इस चयन हेतु प्रश्न उपलब्ध नहीं हैं।':'No questions available for this selection.','📭');return}
  test={qs,title,idx:0,ans:{},marked:{},deadline:Date.now()+mins*60000,perQ:perQ||0,qDeadline:perQ?Date.now()+perQ*1000:0,started:Date.now()};
  test.qLang=S.lang;localStorage.setItem('uksssc_active',JSON.stringify(test));view='test';render();try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+function pickMix(pool,n,pyqN){const pyq=pool.filter(q=>/^PYQ/.test(q.src||'')),rest=pool.filter(q=>!/^PYQ/.test(q.src||''));const a=pick(pyq,Math.min(pyqN,pyq.length));return shuffle([...a,...pick(rest,n-a.length)])}
 function startMock(kind){
  const hindi=DATA.questions.filter(q=>/hindi/i.test(q.s)),uk=DATA.questions.filter(q=>/uttarakhand/i.test(q.s)),gs=DATA.questions.filter(q=>['GK/GS','Reasoning','Indian History','Geography','Polity Economy','Computer Science','Current Affairs'].includes(q.s));
- if(kind==='full')startCustom([...pick(hindi,20),...pick(gs,40),...pick(uk,40)],t('startmock')+' — 100Q',120);
+ if(kind==='full')startCustom([...pickMix(hindi,20,3),...pickMix(gs,40,6),...pickMix(uk,40,6)],t('startmock')+' — 100Q',120);
  else if(kind==='ukgk')startCustom(pick(uk,40),'Uttarakhand GK — 40Q',48);
  else if(kind==='hindi')startCustom(pick(hindi,20),sname('General Hindi')+' — 20Q',24);
  else if(kind==='combo')startCustom([...pick(hindi,20),...pick(gs,40)],'Hindi + GK/GS — 60Q',72);
- else if(kind==='pyq')startCustom(pick(DATA.questions.filter(q=>q.src!=='notes-generated'),40),t('pyq')+' — 40Q',48);
+ else if(kind==='pyq')startCustom(pick(DATA.questions.filter(q=>/^PYQ/.test(q.src||'')),40),t('pyq')+' — 40Q',48);
 }
 function practiceSubject(s){view='practice';render();setTimeout(()=>{const el=$('#psubj');if(el)el.value=s},0)}
 function practiceSubjectStart(s){let pool=DATA.questions.filter(q=>q.s.toLowerCase()===s.toLowerCase());startCustom(pick(pool,20),(S.lang==='hi'?'अभ्यास':'Practice')+' — '+sname(s)+' — '+Math.min(20,pool.length)+'Q',24)}
@@ -1841,7 +1842,7 @@ function submitTest(){try{if(document.fullscreenElement)document.exitFullscreen(
  const score=+(correct-wrong*0.25).toFixed(2),mins=Math.max(1,Math.round((Date.now()-test.started)/60000));
  if(!__qIndex){__qIndex=new Map(DATA.questions.map((q,i)=>[q,i]))}const qids=test.qs.map(q=>__qIndex.get(q)??-1);S.seenQ=S.seenQ||{};
  test.qs.forEach((q,i)=>{const gi=qids[i];if(gi>=0&&test.ans[i]!==undefined)S.seenQ[gi]=test.ans[i]===q.a?1:0});
- S.attempts.push({ts:Date.now(),title:test.title,score,total:test.qs.length,correct,wrong,answered:correct+wrong,qids,date:todayKey(),bySubj,byChap});
+ S.attempts.push({id:'att'+Date.now().toString(36),ts:Date.now(),title:test.title,score,total:test.qs.length,correct,wrong,skipped:test.qs.length-correct-wrong,answered:correct+wrong,qids:test.qs.map(q=>q.id||q.q),ans:{...test.ans},marked:{...test.marked},durationSec:Math.round((Date.now()-test.started)/1000),date:todayKey(),bySubj,byChap});
  S.days[todayKey()]=1;S.mins[todayKey()]=(S.mins[todayKey()]||0)+mins;S.bestStreak=Math.max(S.bestStreak||0,streak());save();
  localStorage.removeItem('uksssc_active');test.result={score,correct,wrong,skipped:test.qs.length-correct-wrong,byChap,bySubj,durationSec:Math.round((Date.now()-test.started)/1000),title:test.title};resTab='result';view='result';render()}
 
@@ -1851,6 +1852,12 @@ function closeModal(){$('#modal').classList.remove('on')}
 function appAlert(msg,icon){appModal(icon||'ℹ️',S.lang==='hi'?'सूचना':'Notice',msg,`<button class="btn btn-blue" onclick="closeModal()">${S.lang==='hi'?'ठीक है':'OK'}</button>`)}
 let __confirmCb=null;
 function appConfirm(msg,cb,icon){__confirmCb=cb;appModal(icon||'❓',S.lang==='hi'?'पुष्टि करें':'Are you sure?',msg,`<button class="btn btn-ghost" onclick="closeModal()">${S.lang==='hi'?'रद्द करें':'Cancel'}</button><button class="btn btn-orange" onclick="closeModal();if(__confirmCb)__confirmCb()">${S.lang==='hi'?'हाँ, जारी रखें':'Yes, continue'}</button>`)}
+function viewAttempt(i){const a=S.attempts[i];if(!a)return;const byId=new Map(DATA.questions.map(q=>[q.id,q]));
+ const qs=(a.qids||[]).map(id=>byId.get(id)||DATA.questions[id]||DATA.questions.find(q=>q.q===id)).filter(Boolean);
+ if(!qs.length){appAlert(S.lang==='hi'?'इस पुराने प्रयास के प्रश्न अब उपलब्ध नहीं हैं।':'Questions for this old attempt are no longer available.','ℹ️');return}
+ test={qs,ans:a.ans||{},marked:a.marked||{},title:a.title,submitted:true,idx:0,
+  result:{score:a.score,correct:a.correct,wrong:a.wrong,skipped:a.skipped??(a.total-a.correct-a.wrong),byChap:a.byChap||{},bySubj:a.bySubj||{},durationSec:a.durationSec||0,title:a.title,date:a.date,legacy:!a.ans}};
+ revFilter='all';revShow=10;resTab='result';view='result';render();window.scrollTo(0,0)}
 function reviewHTML(){const hi=S.lang==='hi';
  const counts={all:test.qs.length,correct:0,wrong:0,skipped:0};
  test.qs.forEach((q,i)=>{counts[test.ans[i]===undefined?'skipped':(test.ans[i]===q.a?'correct':'wrong')]++});
@@ -2523,7 +2530,7 @@ render=function(){_renderOrig();if(view==='flash')bindDeck()};
 
 window.__loadData=function(attempt){
  attempt=attempt||0;
- return fetch('data.json?v=clean2',{cache:attempt?'reload':'default'})
+ return fetch('data.json?v=bank20270102',{cache:attempt?'reload':'default'})
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
   .then(d=>{DATA=d;
    const active=localStorage.getItem('uksssc_active');

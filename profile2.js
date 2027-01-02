@@ -341,7 +341,8 @@ profileHTML=function(){
    <div class="pfx-grid2">
     <div class="pfx-card" style="overflow-x:auto"><h3>${t('history')}</h3>
      ${S.attempts.length?`<table class="pfx-table" style="margin-top:12px"><tr><th>${H?'टेस्ट':'Test Name'}</th><th>${H?'दिनांक':'Date'}</th><th>${H?'स्कोर':'Score'}</th><th>${H?'स्थिति':'Status'}</th></tr>
-      ${[...S.attempts].reverse().slice(0,8).map(a=>`<tr><td><b>${esc(a.title)}</b></td><td>${a.date}</td><td>${a.score}/${a.total} (${Math.round(a.score/a.total*100)}%)</td><td><span class="pfx-tag">${H?'पूर्ण':'Completed'}</span></td></tr>`).join('')}</table>`
+      ${S.attempts.map((a,i)=>[a,i]).reverse().map(([a,i])=>`<tr><td><b>${esc(a.title)}</b><div class="pfx-sub">✓ ${a.correct} • ✗ ${a.wrong} • — ${a.skipped??(a.total-a.correct-a.wrong)}${a.durationSec?' • '+Math.round(a.durationSec/60)+' min':''}</div></td><td>${a.date}${a.ts?'<div class="pfx-sub">'+new Date(a.ts).toLocaleTimeString(H?'hi-IN':'en-IN',{hour:'numeric',minute:'2-digit'})+'</div>':''}</td><td>${a.score}/${a.total} (${Math.round(a.score/a.total*100)}%)</td><td><button class="pfx-btn pfx-btn-ghost" style="padding:7px 12px" onclick="viewAttempt(${i})">${H?'परिणाम देखें':'View Result'} →</button></td></tr>`).join('')}</table>
+     <div class="pfx-sub" style="margin-top:8px">${H?'सभी प्रयास सर्वर पर सुरक्षित हैं — किसी भी ब्राउज़र से लॉगिन करने पर यही इतिहास मिलेगा।':'All attempts are stored on the server — login from any browser to see the same history.'}</div>`
      :`<div class="pfx-empty">${t('nodata')}</div>`}</div>
     <div class="pfx-card"><h3>${H?'प्रश्न बैंक कवरेज':'Question Bank Coverage'}</h3><div class="pfx-sub">${H?'अद्वितीय प्रश्न — दोहराव एक ही बार':'Unique questions — repeats counted once'}</div>
      <div style="display:flex;align-items:center;gap:14px;margin:14px 0 8px;flex-wrap:wrap"><span style="font-size:38px;font-weight:900;color:#2563eb;white-space:nowrap">${bank?Math.round(attemptedQ/bank*100):0}%</span>

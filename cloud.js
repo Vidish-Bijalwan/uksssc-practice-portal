@@ -13,6 +13,17 @@ async function pull(){if(window.__pullState)return window.__pullState();if(!loca
    test=d.activeAttempt.state;test.attemptId=d.activeAttempt.id;test.deadline=new Date(d.activeAttempt.deadline).getTime();
    if(test.deadline>Date.now()){view='test';toast(S.lang==='hi'?'परीक्षा पुनः प्रारंभ — सर्वर समय जारी है':'Exam resumed — server timer running')}
  }
+ try{const al=await api('attempts-list');let changed=false;
+  (al.attempts||[]).forEach(sa=>{const st=sa.state||{},rs=sa.result||{};if(!st.qs||!st.qs.length)return;
+   const ts=sa.submittedAt?new Date(sa.submittedAt).getTime():(st.started||0);
+   if(S.attempts.some(x=>x.serverId===sa.serverId||Math.abs((x.ts||0)-ts)<120000&&x.title===sa.title))return;
+   let correct=rs.correct,wrong=rs.wrong;
+   if(correct==null){correct=0;wrong=0;st.qs.forEach((q,i)=>{if(st.ans&&st.ans[i]===q.a)correct++;else if(st.ans&&st.ans[i]!==undefined)wrong++})}
+   S.attempts.push({id:'srv'+sa.serverId,serverId:sa.serverId,ts,title:sa.title,score:rs.score??+(correct-wrong*0.25).toFixed(2),
+    total:st.qs.length,correct,wrong,skipped:st.qs.length-correct-wrong,answered:correct+wrong,
+    qids:st.qs.map(q=>q.id||q.q),ans:st.ans||{},marked:st.marked||{},durationSec:rs.durationSec||0,
+    date:new Date(ts).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),bySubj:rs.bySubj||{},byChap:rs.byChap||{}});changed=true});
+  if(changed){S.attempts.sort((x,y)=>(x.ts||0)-(y.ts||0));origSave();syncNow()}}catch(e){}
  render()}catch(e){if(/Login/.test(e.message)){localStorage.removeItem('uksssc_token');S.user=null;origSave();render()}}}
 window.addEventListener('load',()=>setTimeout(pull,600));
 /* Login via server */

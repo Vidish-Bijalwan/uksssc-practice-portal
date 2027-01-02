@@ -358,6 +358,9 @@ module.exports=async(req,res)=>{
     [body.attemptId,u.id,JSON.stringify(body.state||{}),+body.warnings||0]);
    if(!r.rows[0])return res.status(404).json({error:'Attempt not active'});
    return res.json({ok:true,deadline:new Date(r.rows[0].deadline).getTime(),serverNow:Date.now()})}
+  if(action==='attempts-list'){
+   const r=await q("SELECT id,title,status,state,result,submitted_at,created_at FROM uksssc_attempts WHERE user_id=$1 AND status='submitted' ORDER BY submitted_at DESC NULLS LAST LIMIT 200",[u.id]);
+   return res.json({ok:true,attempts:r.rows.map(x=>({serverId:x.id,title:x.title,submittedAt:x.submitted_at,state:x.state,result:x.result}))})}
   if(action==='attempt-submit'){
    const r=await q("UPDATE uksssc_attempts SET status='submitted',state=$3,warnings=$4,result=$5,submitted_at=now() WHERE id=$1 AND user_id=$2 AND status='active' RETURNING id",
     [body.attemptId,u.id,JSON.stringify(body.state||{}),+body.warnings||0,JSON.stringify(body.result||{})]);

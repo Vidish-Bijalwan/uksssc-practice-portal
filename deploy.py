@@ -12,9 +12,9 @@ def call(method,path,body=None):
     except urllib.error.HTTPError as e:return e.code,json.loads(e.read() or b"{}")
 files=[]
 for dp,dn,fn in os.walk(ROOT):
-    dn[:]=[d for d in dn if d not in ("node_modules","mobile-qa-2026-12-31")]
+    dn[:]=[d for d in dn if d not in ("node_modules","mobile-qa-2026-12-31","bank-expansion","__pycache__")]
     for f in fn:
-        if f in ("deploy.py","IMPROVEMENTS.md","kb_build.py","seo_build.py","index-live.html","pyq-extracted.json","ca-sources.json","pyq-2025-key.json","KB-COVERAGE.md","SWARM-FEEDBACK-2026-12-30.md") or f.endswith(".png") and f not in ("icon-192.png","icon-512.png","apple-touch-icon.png") and "icons" not in dp or f.endswith((".bak",".md")) or f.startswith(("live","swarm-","ditto-","opt3-","auth-","testux-")) or f.endswith(".md"):continue
+        if f in ("deploy.py","bank_build.py","IMPROVEMENTS.md","kb_build.py","seo_build.py","index-live.html","pyq-extracted.json","ca-sources.json","pyq-2025-key.json","KB-COVERAGE.md","SWARM-FEEDBACK-2026-12-30.md") or f.endswith(".png") and f not in ("icon-192.png","icon-512.png","apple-touch-icon.png") and "icons" not in dp or f.endswith((".bak",".md")) or f.startswith(("live","swarm-","ditto-","opt3-","auth-","testux-")) or f.endswith(".md"):continue
         p=os.path.join(dp,f);rel=os.path.relpath(p,ROOT)
         data=open(p,'rb').read()
         files.append({"file":rel,"sha":hashlib.sha1(data).hexdigest(),"size":len(data),"_path":p})
